@@ -1,58 +1,58 @@
-# Experiment 2 数据结构与清洗笔记
+# Experiment 2: Data Structure and Cleaning Notes
 
-来源：github.com/DVS-Lab/risk-ambiguity-DataInBrief（BIDS 格式），任务说明见 Wyngaarden et al. 2025, Data in Brief（PMC12275066）。
+Source: github.com/DVS-Lab/risk-ambiguity-DataInBrief (BIDS format). Task description: Wyngaarden et al. 2025, *Data in Brief* (PMC12275066).
 
-## 文件
+## Files
 
-`beh_risk_amb_Exp2/` 下 287 个被试文件夹 `sub-<Prolific ID>/`（Exp 2 没有 `beh/` 子文件夹），每人 4 个任务，每个任务一个 `.tsv` 数据文件和一个 `.json` 列说明：
+`beh_risk_amb_Exp2/` contains 287 participant folders `sub-<Prolific ID>/` (Exp 2 has no `beh/` subfolder). Each participant has 4 tasks, each with a `.tsv` data file and a `.json` column description:
 
-| 文件 | 行数/人 | 内容 | 本项目用途 |
+| File | Rows per person | Content | Use in this project |
 |---|---|---|---|
-| `task-risk_run-1_beh.tsv` | 60 | 风险块：彩票 vs 稳拿 $3 | 拟合 α（唯一用途） |
-| `task-amb_run-1_beh.tsv` | 90 | 模糊块：已知概率彩票 vs 遮挡彩票 | 预测目标 |
-| `task-learn_run-1_beh.tsv` | 90 | 带反馈的模糊学习块 | 暂不用 |
-| `task-memory_beh.tsv` | – | 记忆任务 | 不用 |
+| `task-risk_run-1_beh.tsv` | 60 | Risk block: lottery vs $3 for sure | Fitting alpha (only use) |
+| `task-amb_run-1_beh.tsv` | 90 | Ambiguity block: known-probability lottery vs occluded lottery | Prediction target |
+| `task-learn_run-1_beh.tsv` | 90 | Ambiguity learning block with feedback | Not used for now |
+| `task-memory_beh.tsv` | – | Memory task | Not used |
 
-另有 `participants.tsv`（年龄、性别、种族）和 `phenotype/`（问卷量表）。
+Also `participants.tsv` (age, sex, race) and `phenotype/` (questionnaires).
 
-## 风险块列名
+## Risk block columns
 
-| 列 | 含义 | 注意 |
+| Column | Meaning | Notes |
 |---|---|---|
-| `Blocktype` | 恒为 Risk | |
-| `tnum` | 试次号 0–59 | |
-| `rt` | 反应时 (ms)，NA = 没作答 | 最大约 4.5 s，应是时限 |
-| `color` | red/blue/green | **颜色与分布的对应在被试间平衡**，分析用 `dist` |
-| `winprob` | 彩票赢的概率 0–1 | 有浮点误差 0.6000000000000001，需 round(2) |
-| `select` | 选了 left/right，none = 超时 | |
-| `dist` | wide / narrow / skew：该组 20 试次的概率分布形状 | wide 集中在两端，narrow 集中在 0.5，skew 集中在 0.7 |
-| `side` | 彩票在哪一侧，格式是 `[""left""]` | 需正则提取 |
-| `response` | f = 左，j = 右 | |
+| `Blocktype` | Always "Risk" | |
+| `tnum` | Trial number 0–59 | |
+| `rt` | Response time (ms); NA = no response | Max about 4.5 s, likely the time limit |
+| `color` | red / blue / green | **Color-to-distribution mapping is counterbalanced across participants**; analyze `dist` |
+| `winprob` | Lottery win probability, 0–1 | Has float noise (0.6000000000000001); round to 2 decimals |
+| `select` | Chosen side, left/right; none = timeout | |
+| `dist` | wide / narrow / skew: shape of the probability distribution for that set of 20 trials | wide clusters at the extremes, narrow around 0.5, skew around 0.7 |
+| `side` | Side the lottery was on, formatted `[""left""]` | Extract with a regex |
+| `response` | f = left, j = right | |
 
-选择编码：`chose_risky = (select == side)`。金额固定：彩票赢 $7 否则 $0，保底 $3。**所有被试看到的 60 个概率完全相同**（只是顺序不同）。
+Choice coding: `chose_risky = (select == side)`. Amounts are fixed: the lottery pays $7 or $0, the safe option pays $3. **Every participant saw exactly the same 60 probabilities** (in a different order).
 
-## 模糊块列名
+## Ambiguity block columns
 
 `Blocktype, tnum (0–89), rt, color, winprob, Amb, choice, dist, side, response`
 
-- `winprob`：**已知概率**那一侧彩票的获胜概率。用阶梯法调整：从 0.5 开始，选已知彩票后降 10%，选遮挡彩票后升 10%，两次反转后步长减半。所以它取决于被试之前的选择，会收敛到每个人的无差异点附近。
-- `Amb`：`[0.25,0.75]` = 部分遮挡，`[0,1]` = 完全遮挡。只有这两个模糊等级。
-- `choice`：risk / Ambiguous。两边奖金都是 $7，**没有 $3 保底选项**。
-- `side`：已知概率彩票在哪一侧（这里没有怪引号）。
-- 结构：3 种颜色 × 2 种模糊等级 × 15 试次，每 15 个一组。
+- `winprob`: win probability of the **known** lottery. Set by a staircase: starts at 0.5, drops 10% after a known-lottery choice, rises 10% after an occluded-lottery choice, and the step halves after two reversals. So it depends on the participant's previous choices and converges near each person's indifference point.
+- `Amb`: `[0.25,0.75]` = partial occlusion, `[0,1]` = full occlusion. These are the only two ambiguity levels.
+- `choice`: risk / Ambiguous. Both options pay $7; **there is no $3 safe option**.
+- `side`: side of the known lottery (no odd quoting here).
+- Structure: 3 colors × 2 ambiguity levels × 15 trials, in blocks of 15.
 
-## 清洗中发现的问题
+## Issues found during cleaning
 
-1. **重复数据**：`sub-6365b83b80397324720dc562` 的风险文件有 120 行（两遍完整任务，分布顺序不同，第一遍有 2 个未作答）。`clean_data.py` 保留第一遍，因为那是被试第一次接触任务，与其他人可比。
-2. **模糊块缺失值陷阱**：163 个没作答的试次，`choice` 列被默认填成了 "Ambiguous"。不处理会让"选遮挡彩票"的比例虚高。
-3. **缺失**：风险块 160 个试次没作答（0.9%），模糊块 163 个（0.6%），分散在多数被试中（单人最多 14 个）。
-4. **抢按**：RT < 200 ms 的试次，风险块 50 个，模糊块 309 个，集中在少数被试。5 人超过 20% 的试次都是抢按。
-5. **注意力检查**：风险块 p = 0 和 p = 1 的 8 个试次有明确正确答案。6 人错一半以上。
-6. **极端被试**：1 人风险块全选保底（`sub-5bca2688526bab000199550a`，p = 1 时也选 $3），没有全选彩票的人。
+1. **Duplicate data**: `sub-6365b83b80397324720dc562` has 120 rows in the risk file (two full runs with different distribution orders; the first run has 2 missed responses). We keep the first run, since it is the participant's first exposure to the task and comparable to everyone else.
+2. **Missing-value trap in the ambiguity block**: in 163 trials with no response, `choice` is filled in as "Ambiguous" by default. Left as is, this inflates the share of occluded-lottery choices.
+3. **Missing responses**: 160 risk trials (0.9%) and 163 ambiguity trials (0.6%), spread across most participants (at most 14 for one person).
+4. **Anticipatory responses**: RT < 200 ms in 50 risk trials and 309 ambiguity trials, concentrated in a few participants. 5 people have more than 20% anticipatory trials.
+5. **Attention check**: the 8 risk trials with p = 0 or p = 1 have a clear correct answer. 6 people got more than half of them wrong.
+6. **Extreme participants**: 1 person always chose the safe option in the risk block (`sub-5bca2688526bab000199550a`, even at p = 1). Nobody always chose the lottery.
 
-## 这个设计对研究问题的影响（要在报告里讲）
+## What the design means for the research question (discuss in the report)
 
-- **金额固定**：α 只决定无差异概率 p* = (3/7)^α，加上所有人看到的概率相同，α 几乎是"接受比例"的单调变换（Spearman ρ ≈ 0.94–0.96）。α 能多出来的信息主要是把"偏好"（p*）和"噪声"（β）分开。
-- **模糊块两边都是 $7**：用 SV = p·V^α 时，两边的 7^α 相同。价值差 = 7^α·(p − p_amb)，所以 α 不会改变哪个选项更好，只会放大或缩小价值差，作用类似选择一致性。理论预测：α 若有用，应体现在 α × p 的交互上，而不是主效应。
-- **试次特征里没有金额**（恒定），基线的试次特征是 p、模糊等级、分布形状。
-- **阶梯法**：模糊块的选择被设计成在 50% 附近徘徊，能预测的空间本身有限，AUC 不会很高。
+- **Fixed amounts**: alpha only determines the indifference probability p* = (3/7)^alpha. Since everyone saw the same probabilities, alpha is almost a monotone transform of the acceptance rate (Spearman ρ ≈ 0.91–0.96 depending on the fitting method). What alpha adds is mainly separating preference (p*) from noise (beta).
+- **Both ambiguity-block options pay $7**: with SV = p·V^alpha, both sides share the same 7^alpha. The value difference is 7^alpha·(p − p_amb), so alpha cannot change which option is better; it only scales the difference, acting like choice consistency. Theoretical prediction: if alpha helps, it should show up as an alpha × p interaction, not a main effect.
+- **No amount feature**: amounts are constant, so the baseline trial features are p, ambiguity level, and distribution shape.
+- **Staircase**: ambiguity-block choices are designed to hover around 50%, which limits how predictable they are; AUC will not be very high.
