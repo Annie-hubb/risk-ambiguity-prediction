@@ -31,9 +31,9 @@ Gain = log loss(baseline) − log loss(extended model); positive = better. 95% C
 | H2 (GEE) | α × full ambiguity: −0.043 [−0.084, −0.003] log-odds | robust Wald p = 0.035 (Holm 0.071) | not established after Holm correction |
 | H3 | early − late: +0.0038 [−0.0005, +0.0076] | paired bootstrap | not established (expected direction) |
 | H4 | rate → α: +0.0001 [−0.0011, +0.0013] | permutation p = 0.83 (Holm 0.83) | not established; not evidence of equivalence |
-| H5 | ρ = 0.963 [0.942, 0.979] | Spearman | supported (largely a consequence of the task design) |
+| H5 | ρ = 0.963 [0.942, 0.979] | Spearman | supported (very strong but not perfect; expected from the task design) |
 
-In short: risk-task information adds at most a small, uncertain improvement in predicting ambiguity choices of new people, and a model-based α adds nothing beyond the simple acceptance rate, because fixed reward amounts make the two nearly interchangeable. See notebook Sections 10–12 for interpretation, recommendations and limitations.
+In short: in this dataset, risk-task information added at most a small, uncertain improvement in predicting ambiguity choices of new people. We found no clear evidence that model-based alpha improves out-of-sample prediction beyond the simple acceptance rate in this dataset. With fixed reward amounts the two are very strongly correlated, which leaves little room for a difference; non-significant results are not evidence that α has no effect, and H4 does not directly test whether α carries unique information given the acceptance rate. P-values are Holm-corrected within two pre-specified families only (H1/H4; the three GEE α interaction terms). See notebook Sections 10–12 for interpretation, recommendations and limitations.
 
 ## Data
 
@@ -46,7 +46,7 @@ git clone https://github.com/DVS-Lab/risk-ambiguity-DataInBrief.git
 python final/build_dataset.py risk-ambiguity-DataInBrief/beh_risk_amb_Exp2 final/risk_ambiguity_exp2_trials.csv
 ```
 
-All cleaning happens inside the notebook (Section 4). The cleaned participant and trial sets match the earlier files in `data/processed/*_clean.csv` row by row (277 participants, 16,469 risk trials, 24,731 ambiguity trials).
+All cleaning happens inside the notebook (Section 4). We compared the notebook's cleaned data with the earlier files in `data/processed/*_clean.csv` (keys = participant ID + trial number): the participant IDs are identical (277), every risk (16,469) and ambiguity (24,731) trial key matches with none missing on either side, and choices, probabilities and response times agree in every matched row. Fitted parameter estimates are a separate matter: MAP estimates agree closely, while MLE estimates can shift slightly across software versions because the likelihood is flat for some participants.
 
 ## How to run
 
@@ -67,7 +67,7 @@ final/                          final submission (canonical)
   risk_ambiguity_exp2_trials.csv submitted dataset
   build_dataset.py              builds the CSV from the public source and checks it is lossless
 src/                            development scripts used before the final notebook (Dec 3-7)
-data/processed/*_clean.csv      earlier cleaned outputs (identical to the notebook's cleaned sets)
+data/processed/*_clean.csv      earlier cleaned outputs (same trial sets and values as the notebook's cleaned data)
 figures/, results/              earlier figures and summaries (superseded by the notebook)
 data_notes.md                   early data notes
 ```
@@ -76,7 +76,42 @@ The scripts in `src/` document how the analysis developed (AUC-based evaluation,
 
 ## Author contributions
 
-- **Yuqing**: data-quality EDA and post-cleaning validation (assertion checks and cleaning summary, adopted in notebook Section 4), risk / ambiguity / α EDA, and the random forest vs. logistic regression and per-ambiguity-level evaluation that shaped Section 9 (`src/data_quality_eda.py`, `src/risk_eda.py`, `src/amb_eda.py`, `src/alpha_eda.py`, `src/rf_vs_lr_&_per_ambiguity_evaluation.py`).
-- **Annie**: research design, data cleaning pipeline, α estimation (MLE, MAP, no-noise), parameter recovery, grouped cross-validation, bootstrap and permutation inference, α vs. acceptance rate and staircase analyses; after the December 9 presentation, the independent re-audit of the raw data, the revised H1–H5 framework, log-loss evaluation, condition contrasts, correlation matrix, GEE analysis, and the final notebook.
+### Xiangyue (Annie) Fan — Computational Modeling, Predictive Analysis, and Research Development
 
-**AI use.** Claude (Anthropic) was used as a coding and writing assistant for auditing the data, drafting code and text, and checking analyses. All analysis decisions were reviewed by the authors, every reported number is produced by the notebook's code, and all commits were made by the authors.
+**Initial research and methodology (December 3–9)**
+
+- Research conceptualization, research question development, methodological design, and repository initialization.
+- Raw data acquisition, initial data cleaning, preprocessing, and participant-level quality control (`src/clean_data.py`).
+- Computational modeling of individual risk preferences using power utility and a logistic choice rule.
+- Implementation of MLE, MAP, and no-noise parameter estimation (`src/fit_alpha.py`).
+- Parameter recovery simulations under realistic and stress-test scenarios (`src/param_recovery.py`).
+- Implementation of the Logistic Regression and Random Forest predictive modeling pipeline, feature engineering, participant-grouped cross-validation, out-of-fold prediction, and participant-level bootstrap evaluation (`src/compare_models.py`).
+- Paired comparisons between model-based alpha and behavioral acceptance rate (`src/alpha_vs_rate.py`).
+- Adaptive staircase progression analysis, statistical comparisons, and visualization (`src/staircase_analysis.py`).
+- Research documentation and communication with the course instructor.
+
+**Independent post-presentation research extensions (December 9–14)**
+
+- Independent re-audit of the original raw data, reconstruction of the cleaning pipeline, and validation of the canonical analysis dataset.
+- Construction of a self-contained trial-level dataset and implementation of the lossless data-merging utility (`final/build_dataset.py`).
+- Revision of the research question and H1–H5 hypothesis-testing framework in response to instructor feedback.
+- Log-loss-based predictive evaluation, paired participant bootstrap, permutation tests, and Holm multiple-comparison correction.
+- Direct comparisons of predictive gains across ambiguity levels and staircase stages.
+- Participant-level feature engineering and correlation analysis.
+- Supplementary statistical inference using generalized estimating equations (GEE), including interaction analysis and convergence diagnostics.
+- Robustness analysis across 20 alternative cross-validation splits and sensitivity analysis using alternative participant exclusion rules.
+- Integration of the complete research pipeline into the final reproducible Jupyter Notebook, scientific interpretation, methodological recommendations, documentation, and final quality assurance (`final/risk_ambiguity_final.ipynb`).
+
+### Yuqing Jiang — Exploratory Data Analysis and Comparative Model Evaluation
+
+- Data quality assessment, secondary data cleaning, and post-cleaning validation (`src/data_quality_eda.py`).
+- Exploratory analysis of risk choices, ambiguity choices, and estimated risk preference parameters (`src/risk_eda.py`, `src/amb_eda.py`, `src/alpha_eda.py`).
+- Analysis of behavioral distributions and relationships across experimental conditions.
+- Comparative evaluation of Logistic Regression and Random Forest using the existing out-of-fold predictions and model evaluation outputs.
+- ROC analysis, per-ambiguity-level evaluation, comparative bootstrap analysis, and visualization of predictive performance (`src/rf_vs_lr_&_per_ambiguity_evaluation.py`).
+
+Both authors contributed to the December 9 final project presentation. The subsequent research extensions and final notebook development were independently led and reviewed by Annie.
+
+## AI Assistance
+
+Claude (Anthropic) was used as a coding and writing assistant for data auditing, code development, documentation, and analytical review. The post-presentation AI-assisted code, text, and methodological decisions were reviewed by Annie. All reported numerical results are generated by the notebook's code.
