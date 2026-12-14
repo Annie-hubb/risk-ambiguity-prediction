@@ -1,128 +1,82 @@
-# Risk Preference and Ambiguity Choice Prediction
+# Do Risk Preferences Transfer to Ambiguity?
 
-CSCI-UA 381 final project (Annie and Yuqing).
+CSCI-UA 381 Final Project, Group 4: Annie and Yuqing (December 2026).
 
-## Research question
+We ask whether a person's risk preference, estimated only from decisions with **known** probabilities, helps predict that person's choices under **ambiguity**, for people the model has never seen, and whether this depends on the ambiguity level and on experience within an adaptive (staircase) task.
 
-Can a risk preference parameter (alpha), fitted only on a person's **known-probability (risk)** trials, help predict that person's choices on **ambiguity** trials, for people the model has never seen?
+**The final deliverable is the notebook [`final/risk_ambiguity_final.ipynb`](final/risk_ambiguity_final.ipynb).** It is self-contained: it reads one dataset file, cleans it, explores it, fits the model, runs all predictive models and tests, and saves every figure and number in its outputs.
 
-We treat this as a cross-task transfer problem:
+## Research question and hypotheses
 
-1. **Transfer:** does adding alpha to trial features improve out-of-sample prediction of ambiguity choices, with participants held out (grouped cross-validation)?
-2. **Ambiguity level:** does any gain differ between partial ambiguity (`[0.25, 0.75]` occluded) and full ambiguity (`[0, 1]` occluded)?
-3. **Staircase progression:** the ambiguity block uses a staircase that tunes the known probability `p` to each person over 15 trials. Does alpha help more in early trials, before `p` has adapted?
-4. **Alpha vs. a simple summary:** is alpha any more useful than the plain acceptance rate in the risk block?
+> To what extent can individual risk preferences, estimated from decisions under known probabilities, generalize to predict individual choices under ambiguity, and how does this predictive relationship vary with ambiguity level and experience within an adaptive decision-making task?
 
-A design feature of this dataset shapes the expected answer. In the risk block the amounts are fixed ($7 lottery vs. $3 for sure) and every participant saw the same 60 probabilities, so alpha is close to a monotone transform of the acceptance rate. In the ambiguity block both options pay $7, so under `SV = p * V^alpha` the `7^alpha` term is shared by both sides: alpha cannot change which option is better, it can only scale the value difference. We therefore expected alpha to act mainly through an `alpha x p` interaction, with small gains at most. See `data_notes.md` for details.
+| | Hypothesis | Primary test |
+|---|---|---|
+| H1 | Adding α improves out-of-sample prediction of ambiguity choices | Log-loss gain, participant-grouped 5-fold CV, paired participant bootstrap + permutation test |
+| H2 | α's gain differs between partial and full ambiguity | Direct contrast of gains on shared bootstrap draws (+ GEE interaction, supplementary) |
+| H3 | α's gain is larger early than late in each staircase | Direct contrast early − late (+ GEE interaction, supplementary) |
+| H4 | α predicts better than the risk acceptance rate | Paired log-loss comparison |
+| H5 | α and the acceptance rate are correlated | Spearman ρ with bootstrap CI; participant-level correlation matrix |
+
+These hypotheses and the log-loss focus were adopted after our December 9 presentation, following Professor Hasan's feedback; they were not preregistered (see notebook Section 2).
+
+## Main results (from the executed notebook; 277 participants, 24,731 ambiguity trials)
+
+Gain = log loss(baseline) − log loss(extended model); positive = better. 95% CIs from 2,000 participant bootstrap draws.
+
+| | Estimate [95% CI] | Test | Conclusion |
+|---|---|---|---|
+| H1 | +0.0041 [−0.0002, +0.0091] | permutation p = 0.068 (Holm 0.136) | not established; positive in 20/20 fold splits and in the 280-participant sensitivity analysis |
+| H2 | partial − full: +0.0007 [−0.0036, +0.0046] | paired bootstrap | not established |
+| H2 (GEE) | α × full ambiguity: −0.043 [−0.084, −0.003] log-odds | robust Wald p = 0.035 (Holm 0.071) | not established after Holm correction |
+| H3 | early − late: +0.0038 [−0.0005, +0.0076] | paired bootstrap | not established (expected direction) |
+| H4 | rate → α: +0.0001 [−0.0011, +0.0013] | permutation p = 0.83 (Holm 0.83) | not established; not evidence of equivalence |
+| H5 | ρ = 0.963 [0.942, 0.979] | Spearman | supported (largely a consequence of the task design) |
+
+In short: risk-task information adds at most a small, uncertain improvement in predicting ambiguity choices of new people, and a model-based α adds nothing beyond the simple acceptance rate, because fixed reward amounts make the two nearly interchangeable. See notebook Sections 10–12 for interpretation, recommendations and limitations.
 
 ## Data
 
-Wyngaarden et al. (2025), Experiment 2 (287 participants), *Data in Brief*.
-DOI: [10.1016/j.dib.2025.111844](https://doi.org/10.1016/j.dib.2025.111844)
-Data repository: <https://github.com/DVS-Lab/risk-ambiguity-DataInBrief> (CC0 1.0)
-
-The raw data are **not** included in this repository. To get them:
+- Source: Wyngaarden, J. B., III, Yang, Y., Dennison, J. B., & Smith, D. V. (2025). A dataset of risky and ambiguous decisions using a novel Linked Colored Lottery Task across two studies. *Data in Brief, 61*, 111844. https://doi.org/10.1016/j.dib.2025.111844
+- Repository: <https://github.com/DVS-Lab/risk-ambiguity-DataInBrief>, folder `beh_risk_amb_Exp2/` (Experiment 2, 287 participants), license CC0 1.0.
+- [`final/risk_ambiguity_exp2_trials.csv`](final/risk_ambiguity_exp2_trials.csv) is the submitted dataset: every raw row and column of the risk (60 trials) and ambiguity (90 trials) task files for all 287 participants, merged into one file with raw values unchanged. It adds `task`, `sub`, `row_in_file` and `risk_run`, and leaves out demographics, questionnaires and the other tasks. It was built with [`final/build_dataset.py`](final/build_dataset.py), which also verifies that all 574 raw files can be reconstructed exactly from it:
 
 ```bash
 git clone https://github.com/DVS-Lab/risk-ambiguity-DataInBrief.git
-mkdir -p data/raw
-cp -R risk-ambiguity-DataInBrief/beh_risk_amb_Exp2 data/raw/
+python final/build_dataset.py risk-ambiguity-DataInBrief/beh_risk_amb_Exp2 final/risk_ambiguity_exp2_trials.csv
 ```
 
-(A symlink to `beh_risk_amb_Exp2` inside `data/raw/` works too.)
+All cleaning happens inside the notebook (Section 4). The cleaned participant and trial sets match the earlier files in `data/processed/*_clean.csv` row by row (277 participants, 16,469 risk trials, 24,731 ambiguity trials).
 
-The scripts expect this layout:
+## How to run
 
-```
-data/raw/beh_risk_amb_Exp2/
-    participants.tsv
-    sub-<ID>/sub-<ID>_task-risk_run-1_beh.tsv
-    sub-<ID>/sub-<ID>_task-amb_run-1_beh.tsv
-    ...
-```
+1. Install Python ≥ 3.10 and the dependencies:
 
-We use only `task-risk` (60 trials per person; used to fit alpha) and `task-amb` (90 trials per person; prediction target). Column meanings, the cleaning issues we found, and how they were handled are documented in `data_notes.md`.
+   ```bash
+   pip install numpy pandas scipy scikit-learn statsmodels matplotlib jupyter
+   ```
 
-`data/raw/` and `data/processed/` are gitignored. Everything in `data/processed/` is regenerated by the pipeline below.
+   scikit-learn ≥ 1.6 is required (`GroupKFold(shuffle=True)`); pandas ≥ 2.0 and statsmodels ≥ 0.14 are recommended. The versions used for the saved outputs are printed in the notebook's first code cell.
+2. Open `final/risk_ambiguity_final.ipynb` with the CSV in the same folder and run *Kernel → Restart & Run All*. No internet access or other files are needed; runtime is about 1–2 minutes. All random steps use seed 381.
 
-## Environment
-
-Python 3 with:
-
-- numpy
-- pandas
-- scipy
-- scikit-learn
-- matplotlib
-
-```bash
-pip install numpy pandas scipy scikit-learn matplotlib
-```
-
-## Pipeline
-
-Run every script **from the repository root**, in this order. Some scripts import functions from earlier ones (`param_recovery.py` imports from `fit_alpha.py`; `staircase_analysis.py` imports from `compare_models.py`), so keep them together in `src/`.
-
-```bash
-python src/clean_data.py
-python src/fit_alpha.py
-python src/param_recovery.py
-python src/compare_models.py
-python src/alpha_vs_rate.py
-python src/staircase_analysis.py
-```
-
-| Step | Script | What it does | Outputs |
-|---|---|---|---|
-| 1 | `clean_data.py` | Merges all participants' risk and ambiguity trials; keeps only the first run for the participant with a duplicated risk file, recodes missed ambiguity trials (whose `choice` is default-filled as "Ambiguous") as missing, and flags participants for exclusion (> 20% anticipatory responses under 200 ms, or > 50% errors on the p = 0 / p = 1 dominance trials). | `data/processed/risk_trials.csv`, `data/processed/amb_trials.csv`, `data/processed/subject_qc.csv` |
-| 2 | `fit_alpha.py` | Fits power utility + logistic choice rule (alpha, beta) per participant on **risk trials only**, with three methods: bounded MLE, MAP with a weak prior, and a no-noise grid search. | `data/processed/alpha_params.csv` |
-| 3 | `param_recovery.py` | Simulates choices from known (alpha, beta) in a realistic and a stress scenario (200 simulated participants each) and checks how well each method recovers alpha. | `data/processed/param_recovery.csv`, `figures/param_recovery_alpha.png` |
-| 4 | `compare_models.py` | Predicts ambiguity choices (`chose_amb`) with logistic regression and random forest. Feature sets: majority baseline, trial only (p, ambiguity level, distribution), + acceptance rate, + log alpha, + log alpha + log beta, + subjective value difference; person features enter with a `x p` interaction. 5-fold CV grouped by participant; 1,000-resample participant bootstrap for 95% CIs; reported overall and by ambiguity level. | `data/processed/oof_predictions.csv`, `data/processed/model_results.csv`, `figures/model_comparison_auc.png` |
-| 5 | `alpha_vs_rate.py` | Paired participant bootstrap of AUC and log-loss differences between the +alpha and +acceptance-rate models, using the out-of-fold predictions from step 4. | `data/processed/alpha_vs_rate.csv` |
-| 6 | `staircase_analysis.py` | Plots staircase trajectories of p, splits trials into early (positions 0-4), middle (5-9) and late (10-14), refits with the same folds and features, and bootstraps the gain from alpha in each stage and the early-minus-late contrast. | `data/processed/staircase_oof.csv`, `data/processed/staircase_results.csv`, `figures/staircase_trajectories.png`, `figures/staircase_alpha_gain.png` |
-
-All random steps use seed 381. The summary tables in `results/` are copies of the corresponding CSVs from `data/processed/`, kept under version control so results can be read without rerunning the pipeline.
-
-## Key results
-
-From `results/task1_task2_results.md` (277 participants after QC, 24,731 usable ambiguity trials):
-
-- **Alpha vs. acceptance rate:** the two are almost interchangeable (Spearman rho = 0.96). With logistic regression on all trials, AUC with alpha is 0.634 vs. 0.632 with the acceptance rate (difference +0.002, 95% CI [-0.000, +0.004]). The only CI that excludes 0 is logistic regression on full-ambiguity trials (+0.004), and its log-loss CI includes 0. For random forest the difference is about 0.
-- **Staircase stages:** the trial-only logistic regression AUC falls from 0.67 (early) to 0.58 (late) as choices converge to each person's indifference point. The gain from alpha is small and similar across stages (+0.007 / +0.012 / +0.011; early-minus-late contrast -0.004, CI [-0.012, +0.003]). So the prediction that alpha helps more early is **not** supported. Alpha correlates only weakly with the late-stage p (rho = -0.15), which suggests the staircase mainly tracks ambiguity attitude rather than risk preference.
-
-Full tables: `results/alpha_vs_rate.csv`, `results/staircase_results.csv`.
-
-<!-- TODO: add per-ambiguity-level results and RF vs LR comparison once finalized. -->
-
-## Repository layout
+## Repository structure
 
 ```
-.
-├── README.md
-├── data_notes.md            data structure, cleaning issues, design implications
-├── data/                    gitignored
-│   ├── raw/                 beh_risk_amb_Exp2/ goes here
-│   └── processed/           regenerated by the pipeline
-├── src/
-│   ├── clean_data.py
-│   ├── fit_alpha.py
-│   ├── param_recovery.py
-│   ├── compare_models.py
-│   ├── alpha_vs_rate.py
-│   └── staircase_analysis.py
-├── results/                 summary tables (copied from data/processed/)
-└── figures/                 figures written by the scripts
+final/                          final submission (canonical)
+  risk_ambiguity_final.ipynb    executed notebook
+  risk_ambiguity_exp2_trials.csv submitted dataset
+  build_dataset.py              builds the CSV from the public source and checks it is lossless
+src/                            development scripts used before the final notebook (Dec 3-7)
+data/processed/*_clean.csv      earlier cleaned outputs (identical to the notebook's cleaned sets)
+figures/, results/              earlier figures and summaries (superseded by the notebook)
+data_notes.md                   early data notes
 ```
 
-<!-- TODO: add EDA notebook / other files once they are in the repo. -->
+The scripts in `src/` document how the analysis developed (AUC-based evaluation, separate EDA scripts). They are kept for transparency; the notebook supersedes them, and their figures and numbers are not part of the final results.
 
-## Contributions
+## Author contributions
 
-*(To be confirmed by both authors.)*
+- **Yuqing**: data-quality EDA and post-cleaning validation (assertion checks and cleaning summary, adopted in notebook Section 4), risk / ambiguity / α EDA, and the random forest vs. logistic regression and per-ambiguity-level evaluation that shaped Section 9 (`src/data_quality_eda.py`, `src/risk_eda.py`, `src/amb_eda.py`, `src/alpha_eda.py`, `src/rf_vs_lr_&_per_ambiguity_evaluation.py`).
+- **Annie**: research design, data cleaning pipeline, α estimation (MLE, MAP, no-noise), parameter recovery, grouped cross-validation, bootstrap and permutation inference, α vs. acceptance rate and staircase analyses; after the December 9 presentation, the independent re-audit of the raw data, the revised H1–H5 framework, log-loss evaluation, condition contrasts, correlation matrix, GEE analysis, and the final notebook.
 
-- **Annie:** data cleaning (`clean_data.py`), alpha fitting (`fit_alpha.py`), parameter recovery (`param_recovery.py`), model comparison with grouped CV and participant bootstrap (`compare_models.py`), paired bootstrap of alpha vs. acceptance rate (`alpha_vs_rate.py`), staircase analysis (`staircase_analysis.py`).
-- **Yuqing:** exploratory data analysis (known p vs. ambiguous-choice rate by distribution and ambiguity level), random forest vs. logistic regression comparison, per-ambiguity-level evaluation, README review.
-
-## Reference
-
-Wyngaarden, J. B., et al. (2025). Data in Brief. https://doi.org/10.1016/j.dib.2025.111844
+**AI use.** Claude (Anthropic) was used as a coding and writing assistant for auditing the data, drafting code and text, and checking analyses. All analysis decisions were reviewed by the authors, every reported number is produced by the notebook's code, and all commits were made by the authors.
